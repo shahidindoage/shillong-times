@@ -1,0 +1,174 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USER MODEL
+// ============================================
+model User {
+  id       String  @id @default(uuid())
+  email    String  @unique
+  password String
+  name     String
+  username String? @unique
+  bio      String? @db.Text
+  avatar   String?
+
+  role   Role    @default(AUTHOR)
+  active Boolean @default(true)
+
+  wpUserId Int? @unique
+
+  articles Article[]
+  comments Comment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([wpUserId])
+  @@map("users")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  EDITOR
+  AUTHOR
+  USER
+}
+
+// ============================================
+// ARTICLE MODEL
+// ============================================
+model Article {
+  id            String  @id @default(uuid())
+  title         String
+  slug          String  @unique
+  content       String  @db.Text
+  excerpt       String? @db.Text
+  featuredImage String?
+
+  status ArticleStatus @default(DRAFT)
+
+  wpPostId Int? @unique
+
+  metaTitle       String?
+  metaDescription String? @db.Text
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  tags     Tag[]
+  comments Comment[]
+
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  wpCreatedAt DateTime?
+  wpUpdatedAt DateTime?
+
+  @@index([slug])
+  @@index([status, publishedAt])
+  @@index([categoryId])
+  @@index([authorId])
+  @@index([wpPostId])
+  @@map("articles")
+}
+
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// ============================================
+// CATEGORY MODEL
+// ============================================
+model Category {
+  id          String  @id @default(uuid())
+  name        String  @unique
+  slug        String  @unique
+  description String? @db.Text
+
+  wpTermId Int? @unique
+
+  parentId String?
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryHierarchy")
+
+  articles Article[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slug])
+  @@index([wpTermId])
+  @@map("categories")
+}
+
+// ============================================
+// TAG MODEL
+// ============================================
+model Tag {
+  id   String @id @default(uuid())
+  name String @unique
+  slug String @unique
+
+  wpTermId Int? @unique
+
+  articles Article[]
+
+  createdAt DateTime @default(now())
+
+  @@index([slug])
+  @@index([wpTermId])
+  @@map("tags")
+}
+
+// ============================================
+// COMMENT MODEL
+// ============================================
+model Comment {
+  id          String  @id @default(uuid())
+  content     String  @db.Text
+  authorName  String
+  authorEmail String
+  authorUrl   String?
+
+  wpCommentId Int? @unique
+
+  approved Boolean @default(false)
+  spam     Boolean @default(false)
+
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  // FIX: Added relation to User (optional - for registered users)
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  parentId String?
+  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies  Comment[] @relation("CommentReplies")
+
+  createdAt   DateTime  @default(now())
+  wpCreatedAt DateTime?
+
+  @@index([articleId])
+  @@index([approved])
+  @@index([wpCommentId])
+  @@index([userId])
+  @@map("comments")
+}
